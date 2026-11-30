@@ -16,7 +16,7 @@ logs_api:
 	docker compose logs api --tail=100 -f
 
 ps:
-	docker compose ps
+	docker compose ps -a
 
 bash:
 	docker compose exec api bash
@@ -25,4 +25,4 @@ makemigrations:
 	docker compose exec api alembic revision --autogenerate -m "$(m)"
 
 migrate:
-	docker compose exec api alembic upgrade head
+	docker compose run --rm migrate
