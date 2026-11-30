@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash
+.PHONY: up down build logs logs_api ps bash makemigrations migrate
 
 up:
 	docker compose up -d
@@ -20,3 +20,9 @@ ps:
 
 bash:
 	docker compose exec api bash
+
+makemigrations:
+	docker compose exec api alembic revision --autogenerate -m "$(m)"
+
+migrate:
+	docker compose exec api alembic upgrade head

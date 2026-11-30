@@ -8,5 +8,18 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:8080"
     embeddings_base_url: str = "http://localhost:8081"
 
+    postgres_host: str = "postgres"
+    postgres_port: int = 5432
+    postgres_db: str = "rag"
+    postgres_user: str = "rag"
+    postgres_password: str = "rag_password"
+
+    @property
+    def database_url(self) -> str:
+        return (
+            f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
+
 
 settings = Settings()
