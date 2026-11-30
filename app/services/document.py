@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Document
 from app.repositories.document import DocumentRepository
 from app.storage.files import FileStorage
+from app.worker.queue import IndexQueue
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".md"}
 
@@ -17,11 +18,12 @@ class UnsupportedFileTypeError(Exception):
 
 class DocumentService:
     def __init__(
-        self, session: AsyncSession, repo: DocumentRepository, storage: FileStorage
+        self, session: AsyncSession, repo: DocumentRepository, storage: FileStorage, queue: IndexQueue,
     ) -> None:
         self._session = session
         self._repo = repo
         self._storage = storage
+        self._queue = queue
 
     async def upload(
         self, *, company: str, filename: str, data: bytes
@@ -52,7 +54,7 @@ class DocumentService:
             assert existing is not None
             return existing, False
 
-        # TODO шаг 4.5: отправить задачу в очередь
+        await self._queue.enqueue(document.id)
         return document, True
 
     async def get(self, document_id: int) -> Document | None:

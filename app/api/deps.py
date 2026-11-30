@@ -6,6 +6,8 @@ from app.db.session import session_factory
 
 from fastapi import Depends
 
+from app.worker.queue import IndexQueue
+
 from app.repositories.document import DocumentRepository
 
 from app.core.config import settings
@@ -29,11 +31,14 @@ def get_file_storage() -> FileStorage:
     return FileStorage(settings.uploads_dir)
 
 
-
+def get_index_queue() -> IndexQueue:
+    return IndexQueue()
 
 def get_document_service(
     session: AsyncSession = Depends(get_session),
     repo: DocumentRepository = Depends(get_document_repository),
     storage: FileStorage = Depends(get_file_storage),
+    queue: IndexQueue = Depends(get_index_queue)
 ) -> DocumentService:
-    return DocumentService(session, repo, storage)
+    return DocumentService(session, repo, storage, queue)
+

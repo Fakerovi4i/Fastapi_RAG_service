@@ -1,5 +1,6 @@
 services:
   api:
+    container_name: api
     build: .
     env_file: .env
     ports:
@@ -25,6 +26,7 @@ services:
         condition: service_healthy
 
   postgres:
+    container_name: postgres
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -39,6 +41,7 @@ services:
       retries: 5
 
   redis:
+    container_name: redis
     image: redis:7-alpine
     command: redis-server --appendonly yes
     volumes:
@@ -48,6 +51,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  worker:
+    build: .
+    env_file: .env
+    command: taskiq worker app.worker.broker:broker app.worker.tasks --ack-type when_executed --workers 2
+    volumes:
+      - uploads:/app/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
 volumes:
   pg_data:

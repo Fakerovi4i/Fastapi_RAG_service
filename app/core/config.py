@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     postgres_password: str = "rag_password"
 
     uploads_dir: str = "/app/uploads"
+    redis_url: str = "redis://redis:6379/0"
 
     @property
     def database_url(self) -> str:

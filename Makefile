@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash makemigrations migrate
+.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker
 
 up:
 	docker compose up -d
@@ -26,3 +26,6 @@ makemigrations:
 
 migrate:
 	docker compose run --rm migrate
+
+logs_worker:
+	docker compose logs worker --tail=100 -f
