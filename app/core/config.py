@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     postgres_user: str = "rag"
     postgres_password: str = "rag_password"
 
+    uploads_dir: str = "/app/uploads"
+
     @property
     def database_url(self) -> str:
         return (
