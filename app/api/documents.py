@@ -4,6 +4,8 @@ from app.api.deps import get_document_service
 from app.schemas.document import DocumentOut
 from app.services.document import DocumentService, UnsupportedFileTypeError
 
+from app.parsing.registry import PARSERS
+
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
@@ -25,7 +27,8 @@ async def upload_document(
         )
     except UnsupportedFileTypeError:
         raise HTTPException(
-            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Supported: .pdf, .docx, .md"
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            f"Supported: {', '.join(PARSERS)}",
         )
 
     if not created:

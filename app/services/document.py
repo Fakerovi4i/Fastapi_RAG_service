@@ -9,7 +9,9 @@ from app.repositories.document import DocumentRepository
 from app.storage.files import FileStorage
 from app.worker.queue import IndexQueue
 
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".md"}
+from app.parsing.registry import PARSERS
+
+
 
 
 class UnsupportedFileTypeError(Exception):
@@ -29,7 +31,7 @@ class DocumentService:
         self, *, company: str, filename: str, data: bytes
     ) -> tuple[Document, bool]:
         extension = Path(filename).suffix.lower()
-        if extension not in ALLOWED_EXTENSIONS:
+        if extension not in PARSERS:
             raise UnsupportedFileTypeError(extension)
 
         content_hash = hashlib.sha256(data).hexdigest()
