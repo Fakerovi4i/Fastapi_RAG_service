@@ -7,3 +7,13 @@ class ParsedBlock:
     text: str
     page: int | None = None      # для PDF
     section: str | None = None   # для DOCX и MD
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkData:
+    """Готовый кусок для записи в БД."""
+    chunk_index: int
+    text: str
+    page: int | None
+    section: str | None
+    embedding: list[float] # вектор из 1024 чисел

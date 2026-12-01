@@ -29,3 +29,6 @@ migrate:
 
 logs_worker:
 	docker compose logs worker --tail=100 -f
+
+psql:
+	docker compose exec postgres psql -U rag -d rag
