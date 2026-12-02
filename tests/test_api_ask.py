@@ -12,7 +12,7 @@ from tests.fakes import FakeChunks, FakeEmbeddings, FakeLLM
 @asynccontextmanager
 async def make_client(score: float | None, llm: FakeLLM):
     service = AskService(FakeChunks(score), FakeEmbeddings(), llm, threshold=0.5)
-    app.dependency_overrides[get_ask_service] = lambda: service     # подмена зависимости
+    app.dependency_overrides[get_ask_service] = lambda: service  # подмена зависимости
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             yield client
@@ -21,7 +21,9 @@ async def make_client(score: float | None, llm: FakeLLM):
 
 
 def event_names(text: str) -> list[str]:
-    return [line.removeprefix("event: ") for line in text.splitlines() if line.startswith("event: ")]
+    return [
+        line.removeprefix("event: ") for line in text.splitlines() if line.startswith("event: ")
+    ]
 
 
 async def test_ask_returns_answer_with_sources():
@@ -63,5 +65,5 @@ async def test_stream_busy_model_returns_503_before_stream():
 async def test_stream_error_midstream_sends_error_event():
     async with make_client(0.9, FakeLLM(fail_midstream=True)) as client:
         response = await client.post("/ask/stream", json={"question": "Q?"})
-    assert response.status_code == 200                        # код уже отправлен
+    assert response.status_code == 200  # код уже отправлен
     assert event_names(response.text) == ["token", "error"]
