@@ -7,18 +7,18 @@ import pymupdf
 
 from app.dto.chunk import ParsedBlock
 
-HEADING_DELTA = 1.0                                   # на сколько pt заголовок крупнее текста
+HEADING_DELTA = 1.0  # на сколько pt заголовок крупнее текста
 
-_HYPHEN_WRAP = re.compile(r"(\w)-\n(\w)")             # "alterna-\ntive" → "alternative"
+_HYPHEN_WRAP = re.compile(r"(\w)-\n(\w)")  # "alterna-\ntive" → "alternative"
 _LINE_WRAP = re.compile(r"\n(?!\s*(?:[•\-*]|\d+[.)])\s)")
 _SPACES = re.compile(r"[ \t]+")
 
-Line = tuple[str, float]                              # (текст строки, размер шрифта)
+Line = tuple[str, float]  # (текст строки, размер шрифта)
 
 
 def _clean_block(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
-    text = _HYPHEN_WRAP.sub(r"\1\2", text)            # сначала склеиваем переносы с дефисом
+    text = _HYPHEN_WRAP.sub(r"\1\2", text)  # сначала склеиваем переносы с дефисом
     text = _LINE_WRAP.sub(" ", text)
     text = _SPACES.sub(" ", text)
     return text.strip()
@@ -27,7 +27,7 @@ def _clean_block(text: str) -> str:
 def _text_blocks(page: pymupdf.Page) -> Iterator[list[Line]]:
     """Текстовые блоки страницы; каждый блок — список строк с размером шрифта."""
     for block in page.get_text("dict")["blocks"]:
-        if block["type"] != 0:                        # пропускаем картинки
+        if block["type"] != 0:  # пропускаем картинки
             continue
         lines: list[Line] = []
         for line in block["lines"]:
@@ -43,7 +43,7 @@ def _text_blocks(page: pymupdf.Page) -> Iterator[list[Line]]:
 def _body_font_size(doc: pymupdf.Document) -> float:
     """Основной размер шрифта: каким набрано больше всего символов."""
     chars_by_size: Counter[float] = Counter()
-    for page in doc:
+    for page in doc.pages():
         for lines in _text_blocks(page):
             for text, size in lines:
                 chars_by_size[round(size)] += len(text)
@@ -54,23 +54,23 @@ def parse_pdf(path: str) -> list[ParsedBlock]:
     blocks: list[ParsedBlock] = []
     with pymupdf.open(path) as doc:
         threshold = _body_font_size(doc) + HEADING_DELTA
-        section: str | None = None                    # раздел может продолжаться на след. странице
+        section: str | None = None  # раздел может продолжаться на след. странице
 
-        for page_number, page in enumerate(doc, start=1):
+        for page_number, page in enumerate(doc.pages(), start=1):
             paragraphs: list[str] = []
             for lines in _text_blocks(page):
                 text = _clean_block("\n".join(t for t, _ in lines))
                 if not text:
                     continue
-                if all(size >= threshold for _, size in lines):   # весь блок крупный → заголовок
-                    if paragraphs:                    # закрываем предыдущий раздел
+                if all(size >= threshold for _, size in lines):  # весь блок крупный → заголовок
+                    if paragraphs:  # закрываем предыдущий раздел
                         blocks.append(ParsedBlock("\n\n".join(paragraphs), page_number, section))
                         paragraphs = []
                     section = text
                 else:
                     paragraphs.append(text)
 
-            if paragraphs:                            # конец страницы
+            if paragraphs:  # конец страницы
                 blocks.append(ParsedBlock("\n\n".join(paragraphs), page_number, section))
 
     return blocks

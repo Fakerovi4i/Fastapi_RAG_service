@@ -2,7 +2,7 @@ from app.dto.chunk import ParsedBlock
 
 CHUNK_SIZE = 1500
 CHUNK_OVERLAP = 150
-SEPARATORS = ["\n\n", "\n", ". ", " "]   # от крупных границ к мелким
+SEPARATORS = ["\n\n", "\n", ". ", " "]  # от крупных границ к мелким
 
 
 class Chunker:
@@ -20,23 +20,23 @@ class Chunker:
         return chunks
 
     def _split_text(self, text: str, separators: list[str]) -> list[str]:
-        if len(text) <= self._size:              # влезает — не режем
+        if len(text) <= self._size:  # влезает — не режем
             return [text]
-        if not separators:                       # разделители кончились — режем жёстко
-            return [text[i:i + self._size] for i in range(0, len(text), self._size)]
+        if not separators:  # разделители кончились — режем жёстко
+            return [text[i : i + self._size] for i in range(0, len(text), self._size)]
 
-        sep, *rest = separators                  # текущий разделитель и остальные
+        sep, *rest = separators  # текущий разделитель и остальные
         pieces: list[str] = []
         current = ""
         for part in text.split(sep):
             candidate = f"{current}{sep}{part}" if current else part
-            if len(candidate) <= self._size:     # ещё влезает — копим
+            if len(candidate) <= self._size:  # ещё влезает — копим
                 current = candidate
                 continue
-            if current:                          # не влезает — сохраняем накопленное
+            if current:  # не влезает — сохраняем накопленное
                 pieces.append(current)
-            if len(part) > self._size:           # сама часть слишком большая —
-                pieces.extend(self._split_text(part, rest))   # режем мельче (рекурсия)
+            if len(part) > self._size:  # сама часть слишком большая —
+                pieces.extend(self._split_text(part, rest))  # режем мельче (рекурсия)
                 current = ""
             else:
                 current = part
@@ -46,8 +46,8 @@ class Chunker:
 
     def _add_overlap(self, pieces: list[str]) -> list[str]:
         result = [pieces[0]]
-        for prev, piece in zip(pieces, pieces[1:]):   # пары (предыдущий, текущий)
-            tail = prev[-self._overlap:]
-            tail = tail[tail.find(" ") + 1:]           # не начинаем с полуслова
+        for prev, piece in zip(pieces, pieces[1:], strict=False):  # пары (предыдущий, текущий)
+            tail = prev[-self._overlap :]
+            tail = tail[tail.find(" ") + 1 :]  # не начинаем с полуслова
             result.append(f"{tail} {piece}")
         return result

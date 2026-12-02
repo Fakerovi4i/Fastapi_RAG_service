@@ -27,7 +27,9 @@ def main() -> None:
                     stats["duplicate"] += 1
                 else:
                     stats["error"] += 1
-                    print(f"[{response.status_code}] {company_dir.name}/{pdf.name}: {response.text}")
+                    print(
+                        f"[{response.status_code}] {company_dir.name}/{pdf.name}: {response.text}"
+                    )
 
     print(stats)
 

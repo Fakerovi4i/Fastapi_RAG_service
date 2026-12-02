@@ -24,7 +24,8 @@ def parse_docx(path: str) -> list[ParsedBlock]:
             text = item.text.strip()
             if not text:
                 continue
-            if item.style.name.startswith("Heading"):
+            style_name = item.style.name if item.style else ""
+            if style_name.startswith("Heading"):
                 # начался новый раздел → сохраняем накопленное в старый
                 if parts:
                     blocks.append(ParsedBlock(text="\n\n".join(parts), section=section))

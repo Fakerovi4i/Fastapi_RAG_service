@@ -1,10 +1,9 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 
 from app.api.deps import get_document_service
+from app.parsing.registry import PARSERS
 from app.schemas.document import DocumentOut
 from app.services.document import DocumentService, UnsupportedFileTypeError
-
-from app.parsing.registry import PARSERS
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -29,7 +28,7 @@ async def upload_document(
         raise HTTPException(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             f"Supported: {', '.join(PARSERS)}",
-        )
+        ) from None
 
     if not created:
         response.status_code = status.HTTP_200_OK

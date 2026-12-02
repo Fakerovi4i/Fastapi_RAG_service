@@ -1,0 +1,33 @@
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle: ошибки
+    "F",   # pyflakes: неиспользуемые импорты и переменные
+    "I",   # isort: порядок импортов
+    "B",   # bugbear: типичные ловушки
+    "UP",  # pyupgrade: устаревший синтаксис
+]
+
+[tool.mypy]
+python_version = "3.14"
+check_untyped_defs = true
+disallow_untyped_defs = true       # у каждой функции должны быть аннотации
+warn_unused_ignores = true
+ignore_missing_imports = true      # библиотеки без типов не считаем ошибкой
+exclude = ["migrations/"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false      # в тестах аннотации не требуем
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "taskiq.TaskiqDepends",
+]

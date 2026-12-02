@@ -4,7 +4,7 @@ from app.dto.chunk import ParsedBlock
 
 _HEADING = re.compile(r"^#{1,6}\s+(.+)$")
 _MANY_BLANK = re.compile(r"\n{3,}")
-_EMPHASIS = re.compile(r"\*{1,3}([^*\n]+?)\*{1,3}")   # **жирный**, *курсив*
+_EMPHASIS = re.compile(r"\*{1,3}([^*\n]+?)\*{1,3}")  # **жирный**, *курсив*
 _RULE = re.compile(r"^[ \t|:\-]*-[ \t|:\-]*(?:\n|$)", re.MULTILINE)  # |---|---| и ---
 _SPACES = re.compile(r"[ \t]{2,}")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")

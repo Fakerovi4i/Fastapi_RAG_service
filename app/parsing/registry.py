@@ -6,7 +6,6 @@ from app.parsing.docx_parser import parse_docx
 from app.parsing.md_parser import parse_md
 from app.parsing.pdf_parser import parse_pdf
 
-
 PARSERS: dict[str, Callable[[str], list[ParsedBlock]]] = {
     ".pdf": parse_pdf,
     ".docx": parse_docx,

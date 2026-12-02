@@ -6,8 +6,7 @@ BATCH_SIZE = 16
 
 
 class EmbeddingsClient(Protocol):
-    async def embed(self, texts: list[str]) -> list[list[float]]:
-        ...
+    async def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
 class LlamaEmbeddingsClient:
@@ -17,7 +16,7 @@ class LlamaEmbeddingsClient:
     async def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         for i in range(0, len(texts), BATCH_SIZE):
-            batch = texts[i:i + BATCH_SIZE]
+            batch = texts[i : i + BATCH_SIZE]
             response = await self._http.post("/v1/embeddings", json={"input": batch})
             response.raise_for_status()
             data = response.json()["data"]
@@ -27,4 +26,3 @@ class LlamaEmbeddingsClient:
 
     async def aclose(self) -> None:
         await self._http.aclose()
-

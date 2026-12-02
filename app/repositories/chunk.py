@@ -13,9 +13,7 @@ class ChunkRepository:
         self, *, document_id: int, company: str, chunks: list[ChunkData]
     ) -> None:
         # удаляем старые куски документа (если были)
-        await self._session.execute(
-            delete(Chunk).where(Chunk.document_id == document_id)
-        )
+        await self._session.execute(delete(Chunk).where(Chunk.document_id == document_id))
         self._session.add_all(
             Chunk(
                 document_id=document_id,
@@ -32,9 +30,11 @@ class ChunkRepository:
         await self._session.flush()
 
     async def search(
-            self, *, embedding: list[float], limit: int, company: str | None = None
+        self, *, embedding: list[float], limit: int, company: str | None = None
     ) -> list[FoundChunk]:
-        distance = Chunk.embedding.cosine_distance(embedding)  # 0 — совпадение, 2 — противоположность
+        distance = Chunk.embedding.cosine_distance(
+            embedding
+        )  # 0 — совпадение, 2 — противоположность
 
         stmt = (
             select(Chunk, Document.filename, (1 - distance).label("score"))

@@ -6,6 +6,7 @@ from app.core.config import settings
 
 broker = RedisStreamBroker(url=settings.redis_url)
 
+
 @broker.on_event(TaskiqEvents.WORKER_STARTUP)
 async def on_startup(state: TaskiqState) -> None:
     state.embeddings = LlamaEmbeddingsClient(settings.embeddings_base_url)

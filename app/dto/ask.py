@@ -1,8 +1,7 @@
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from app.dto.chunk import FoundChunk
-
-from collections.abc import AsyncIterator
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,5 +13,5 @@ class AskResult:
 @dataclass(slots=True)
 class AskStream:
     sources: list[FoundChunk]
-    tokens: AsyncIterator[str] | None      # None — модель не вызывалась («не знаю»)
-    answer: str | None = None              # готовый ответ для «не знаю»
+    tokens: AsyncIterator[str] | None  # None — модель не вызывалась («не знаю»)
+    answer: str | None = None  # готовый ответ для «не знаю»

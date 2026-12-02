@@ -22,13 +22,13 @@ class AskRequest(BaseModel):
 
 
 class SourceOut(BaseModel):
-    number: int # номер для ссылки в ответе
+    number: int  # номер для ссылки в ответе
     document_id: int
     filename: str
     company: str
     page: int | None
     section: str | None
-    score: float # сходство с вопросом: ближе к 1 — похожее
+    score: float  # сходство с вопросом: ближе к 1 — похожее
 
 
 class AskResponse(BaseModel):

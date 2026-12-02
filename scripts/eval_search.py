@@ -17,13 +17,13 @@ KS = (1, 3, 5, 10)
 
 
 def stem(filename: str) -> str:
-    return Path(filename).stem.lower()          # "Careers.pdf" → "careers"
+    return Path(filename).stem.lower()  # "Careers.pdf" → "careers"
 
 
 def load_queries(path: Path) -> list[tuple[str, str, str, set[str]]]:
     rows = []
     with path.open(encoding="utf-8", newline="") as f:
-        for row in csv.DictReader(f):            # строка → словарь {колонка: значение}
+        for row in csv.DictReader(f):  # строка → словарь {колонка: значение}
             facts = json.loads(row["Supporting Facts"])
             expected = {stem(fact["filename"]) for fact in facts}
             rows.append((row["Enterprise Name"], row["Query Type"], row["Query"], expected))
@@ -38,13 +38,13 @@ async def main(csv_path: Path, use_company: bool) -> None:
     skipped = 0
 
     try:
-        vectors = await client.embed([q for _, _, q, _ in queries])   # все вопросы батчами
+        vectors = await client.embed([q for _, _, q, _ in queries])  # все вопросы батчами
         async with session_factory() as session:
             indexed = {stem(name) for name in await session.scalars(select(Document.filename))}
             repo = ChunkRepository(session)
 
             for (company, qtype, _, expected), vector in zip(queries, vectors, strict=True):
-                if not expected & indexed:       # нужного документа нет в базе
+                if not expected & indexed:  # нужного документа нет в базе
                     skipped += 1
                     continue
                 found = await repo.search(
@@ -52,7 +52,7 @@ async def main(csv_path: Path, use_company: bool) -> None:
                 )
                 found_stems = [stem(c.filename) for c in found]
                 for i, k in enumerate(KS):
-                    if expected & set(found_stems[:k]):     # пересечение множеств
+                    if expected & set(found_stems[:k]):  # пересечение множеств
                         hits[qtype][i] += 1
                         hits["ALL"][i] += 1
                 totals[qtype] += 1
@@ -70,6 +70,8 @@ async def main(csv_path: Path, use_company: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("csv", type=Path)
-    parser.add_argument("--company", action="store_true", help="фильтровать поиск по компании вопроса")
+    parser.add_argument(
+        "--company", action="store_true", help="фильтровать поиск по компании вопроса"
+    )
     args = parser.parse_args()
     asyncio.run(main(args.csv, args.company))

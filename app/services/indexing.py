@@ -45,8 +45,7 @@ class IndexingService:
             vectors = await self._embeddings.embed([p.text for p in pieces])
 
             chunks = [
-                ChunkData(chunk_index=i, text=p.text, page=p.page,
-                          section=p.section, embedding=v)
+                ChunkData(chunk_index=i, text=p.text, page=p.page, section=p.section, embedding=v)
                 for i, (p, v) in enumerate(zip(pieces, vectors, strict=True))
             ]
             await self._chunks.replace_for_document(
@@ -54,9 +53,9 @@ class IndexingService:
             )
             document.status = "done"
             document.error = None
-            await self._session.commit() # куски + статус — одним коммитом
+            await self._session.commit()  # куски + статус — одним коммитом
         except Exception as exc:
-            await self._session.rollback() # откатываем недописанные куски
+            await self._session.rollback()  # откатываем недописанные куски
             logger.exception("Indexing failed for document %s", document_id)
             document.status = "failed"
             document.error = str(exc)

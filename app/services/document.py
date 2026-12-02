@@ -5,13 +5,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Document
+from app.parsing.registry import PARSERS
 from app.repositories.document import DocumentRepository
 from app.storage.files import FileStorage
 from app.worker.queue import IndexQueue
-
-from app.parsing.registry import PARSERS
-
-
 
 
 class UnsupportedFileTypeError(Exception):
@@ -20,16 +17,18 @@ class UnsupportedFileTypeError(Exception):
 
 class DocumentService:
     def __init__(
-        self, session: AsyncSession, repo: DocumentRepository, storage: FileStorage, queue: IndexQueue,
+        self,
+        session: AsyncSession,
+        repo: DocumentRepository,
+        storage: FileStorage,
+        queue: IndexQueue,
     ) -> None:
         self._session = session
         self._repo = repo
         self._storage = storage
         self._queue = queue
 
-    async def upload(
-        self, *, company: str, filename: str, data: bytes
-    ) -> tuple[Document, bool]:
+    async def upload(self, *, company: str, filename: str, data: bytes) -> tuple[Document, bool]:
         extension = Path(filename).suffix.lower()
         if extension not in PARSERS:
             raise UnsupportedFileTypeError(extension)
