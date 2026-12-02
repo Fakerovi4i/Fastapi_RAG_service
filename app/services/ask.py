@@ -1,8 +1,9 @@
 from app.dto.chunk import FoundChunk
 from app.clients.embeddings import EmbeddingsClient
 from app.clients.llm import LLMClient
-from app.dto.ask import AskResult
+from app.dto.ask import AskResult, AskStream
 from app.repositories.chunk import ChunkRepository
+
 
 TOP_K = 3
 SCORE_THRESHOLD = 0.5 # пока так подобрать позже
@@ -58,3 +59,13 @@ class AskService:
 
         answer = await self._llm.complete(build_messages(question, found))
         return AskResult(answer=answer, sources=found)
+
+    async def ask_stream(self, question: str, company: str | None = None) -> AskStream:
+        [vector] = await self._embeddings.embed([question])
+        found = await self._chunks.search(embedding=vector, limit=self._top_k, company=company)
+
+        if not found or found[0].score < self._threshold:
+            return AskStream(sources=[], tokens=None, answer=NOT_FOUND_ANSWER)
+
+        tokens = await self._llm.stream(build_messages(question, found))   # ошибки 503 вылетят тут
+        return AskStream(sources=found, tokens=tokens)
