@@ -1,30 +1,6 @@
 from app.dto.chunk import FoundChunk
 from app.services.ask import NOT_FOUND_ANSWER, AskService
-
-
-class FakeEmbeddings:
-    async def embed(self, texts):
-        return [[0.0] * 1024 for _ in texts]
-
-
-class FakeLLM:
-    def __init__(self):
-        self.calls = 0
-
-    async def complete(self, messages):
-        self.calls += 1
-        return "answer [1]"
-
-
-class FakeChunks:
-    def __init__(self, score: float | None):
-        self._score = score
-
-    async def search(self, *, embedding, limit, company=None):
-        if self._score is None:
-            return []
-        return [FoundChunk(document_id=1, filename="a.pdf", company="ACME",
-                           page=1, section=None, text="text", score=self._score)]
+from tests.fakes import FakeChunks, FakeEmbeddings, FakeLLM
 
 
 async def test_below_threshold_model_not_called():
