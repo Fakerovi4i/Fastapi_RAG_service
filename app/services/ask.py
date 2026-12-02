@@ -1,0 +1,60 @@
+from app.dto.chunk import FoundChunk
+from app.clients.embeddings import EmbeddingsClient
+from app.clients.llm import LLMClient
+from app.dto.ask import AskResult
+from app.repositories.chunk import ChunkRepository
+
+TOP_K = 3
+SCORE_THRESHOLD = 0.5 # пока так подобрать позже
+NOT_FOUND_ANSWER = "Не знаю: в документах этого нет"
+
+SYSTEM_PROMPT = (
+    "You answer questions using ONLY the numbered sources below. "
+    "After each fact put the source number in square brackets, e.g. [1] or [2]. "
+    "If the sources do not contain the answer, say that you don't know. "
+    "Answer briefly, in the language of the question."
+)
+
+
+
+
+
+def _source_label(chunk: FoundChunk) -> str:
+    place = f"p. {chunk.page}" if chunk.page is not None else chunk.section
+    return f"{chunk.filename}, {place}, {chunk.company}"
+
+
+def build_messages(question: str, chunks: list[FoundChunk]) -> list[dict[str, str]]:
+    context = "\n\n".join(
+        f"[{number}] ({_source_label(chunk)})\n{chunk.text}"
+        for number, chunk in enumerate(chunks, start=1)
+    )
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"Sources:\n\n{context}\n\nQuestion: {question}"},
+    ]
+
+class AskService:
+    def __init__(
+        self,
+        chunks: ChunkRepository,
+        embeddings: EmbeddingsClient,
+        llm: LLMClient,
+        top_k: int = TOP_K,
+        threshold: float = SCORE_THRESHOLD,
+    ) -> None:
+        self._chunks = chunks
+        self._embeddings = embeddings
+        self._llm = llm
+        self._top_k = top_k
+        self._threshold = threshold
+
+    async def ask(self, question: str, company: str | None = None) -> AskResult:
+        [vector] = await self._embeddings.embed([question])
+        found = await self._chunks.search(embedding=vector, limit=self._top_k, company=company)
+
+        if not found or found[0].score < self._threshold:
+            return AskResult(answer=NOT_FOUND_ANSWER, sources=[])   # модель не зовём
+
+        answer = await self._llm.complete(build_messages(question, found))
+        return AskResult(answer=answer, sources=found)

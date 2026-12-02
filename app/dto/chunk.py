@@ -17,3 +17,14 @@ class ChunkData:
     page: int | None
     section: str | None
     embedding: list[float] # вектор из 1024 чисел
+
+@dataclass(frozen=True, slots=True)
+class FoundChunk:
+    """Кусок, найденный по вопросу, с баллом сходства."""
+    document_id: int
+    filename: str
+    company: str
+    page: int | None
+    section: str | None
+    text: str
+    score: float

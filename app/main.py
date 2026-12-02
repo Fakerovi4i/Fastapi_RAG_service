@@ -9,10 +9,18 @@ from app.core.config import settings
 
 from app.api.documents import router as documents_router
 
+from app.clients.embeddings import LlamaEmbeddingsClient
+from app.clients.llm import LlamaLLMClient
+from app.api.ask import router as ask_router
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await broker.startup()
+    app.state.embeddings = LlamaEmbeddingsClient(settings.embeddings_base_url)
+    app.state.llm = LlamaLLMClient(settings.llm_base_url)
     yield
+    await app.state.llm.aclose()
+    await app.state.embeddings.aclose()
     await broker.shutdown()
 
 
@@ -20,3 +28,4 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(documents_router)
+app.include_router(ask_router)

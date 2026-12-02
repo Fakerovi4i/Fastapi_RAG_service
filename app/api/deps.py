@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import session_factory
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from app.worker.queue import IndexQueue
 
@@ -14,6 +14,11 @@ from app.core.config import settings
 from app.storage.files import FileStorage
 
 from app.services.document import DocumentService
+
+from app.clients.embeddings import EmbeddingsClient
+from app.clients.llm import LLMClient
+from app.repositories.chunk import ChunkRepository
+from app.services.ask import AskService
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
@@ -41,4 +46,24 @@ def get_document_service(
     queue: IndexQueue = Depends(get_index_queue)
 ) -> DocumentService:
     return DocumentService(session, repo, storage, queue)
+
+
+def get_embeddings_client(request: Request) -> EmbeddingsClient:
+    return request.app.state.embeddings
+
+
+def get_llm_client(request: Request) -> LLMClient:
+    return request.app.state.llm
+
+
+def get_chunk_repository(session: AsyncSession = Depends(get_session)) -> ChunkRepository:
+    return ChunkRepository(session)
+
+
+def get_ask_service(
+    chunks: ChunkRepository = Depends(get_chunk_repository),
+    embeddings: EmbeddingsClient = Depends(get_embeddings_client),
+    llm: LLMClient = Depends(get_llm_client),
+) -> AskService:
+    return AskService(chunks, embeddings, llm)
 
