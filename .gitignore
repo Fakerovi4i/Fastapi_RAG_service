@@ -160,3 +160,5 @@ Desktop.ini
 # Linux
 *~
 .directory
+
+docker-compose.override.yml
