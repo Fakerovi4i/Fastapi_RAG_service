@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint
+.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune
 
 up:
 	docker compose up -d
@@ -52,3 +52,6 @@ test:
 	docker compose exec api pytest -v -p no:cacheprovider
 
 lint: ruff-check ruff-format mypy
+
+tune:
+	docker compose exec api python -m scripts.tune_threshold "/corpus/bechmark/bechmark-agentic-references/Dataset categories - queries.csv" scripts/offtopic_questions.txt

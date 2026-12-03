@@ -6,7 +6,7 @@ from app.dto.ask import AskResult, AskStream
 from app.dto.chunk import FoundChunk
 
 TOP_K = 3
-SCORE_THRESHOLD = 0.5  # пока так подобрать позже
+SCORE_THRESHOLD = 0.55  # подобран на корпусе: см. README
 NOT_FOUND_ANSWER = "Не знаю: в документах этого нет"
 
 SYSTEM_PROMPT = (
