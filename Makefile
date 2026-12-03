@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker
+.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint
 
 up:
 	docker compose up -d
@@ -32,3 +32,23 @@ logs_worker:
 
 psql:
 	docker compose exec postgres psql -U rag -d rag
+
+ruff-check:
+	docker compose exec api ruff check . --no-cache
+
+ruff-fix:
+	docker compose exec api ruff check . --fix --no-cache
+
+ruff-format:
+	docker compose exec api ruff format --check . --no-cache
+
+format:
+	docker compose exec api ruff format . --no-cache
+
+mypy:
+	docker compose exec api mypy --no-incremental .
+
+test:
+	docker compose exec api pytest -v -p no:cacheprovider
+
+lint: ruff-check ruff-format mypy
