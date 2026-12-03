@@ -4,35 +4,66 @@
 
 ## Запуск
 
-**1. Модели** (ModelScope, запуск вне Docker через llama-server):
+Нужны: [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server`), видеокарта с CUDA. Проверялось на RTX 3050 Laptop 4 ГБ.
+
+### 1. Модели
+Скачать (ModelScope, `pip install modelscope`):
 ```bash
 modelscope download --model unsloth/Qwen3.5-2B-GGUF Qwen3.5-2B-Q4_K_M.gguf --local_dir models
 modelscope download --model gpustack/bge-m3-GGUF bge-m3-Q4_K_M.gguf --local_dir models
-
+```
+Запустить **в двух отдельных терминалах** и не закрывать. `--host 0.0.0.0` нужен, чтобы контейнеры достучались до хоста:
+```bash
 # ответы, порт 8080
 llama-server -m models/Qwen3.5-2B-Q4_K_M.gguf -ngl 99 -c 8192 -np 1 --reasoning off --host 0.0.0.0 --port 8080
 
 # эмбеддинги, порт 8081
 llama-server -m models/bge-m3-Q4_K_M.gguf --embedding -ngl 99 -c 8192 -b 2048 -ub 2048 --host 0.0.0.0 --port 8081
 ```
-`--host 0.0.0.0` нужен, чтобы контейнеры достучались до моделей на хосте (`host.docker.internal`).
 
-**2. Сервис:**
+### 2. Сервис
 ```bash
+git clone --branch feature/rag-01-service https://github.com/Fakerovi4i/Fastapi_RAG_service.git
+cd Fastapi_RAG_service
 cp .env.example .env
-make up        # api, worker, migrate, postgres (pgvector), redis
+make up
+```
+Проверка:
+```bash
+curl http://localhost:8000/health
 ```
 
-**3. Корпус** (только PDF, компания = имя папки):
+### 3. Корпус
+
 ```bash
+python -m venv .venv
+source .venv/bin/activate
 pip install httpx
 python scripts/upload_corpus.py /path/to/RAG-Multi-Corpus/datasets
 ```
 
-**4. Проверка:**
 ```bash
-curl -X POST http://localhost:8000/ask -H "Content-Type: application/json" \
+docker compose exec postgres psql -U rag -d rag -c "SELECT status, count(*) FROM documents GROUP BY status;"
+```
+
+### 4. Вопросы
+```bash
+# ответ со ссылками [1], [2] и списком источников
+curl -s -X POST http://localhost:8000/ask -H "Content-Type: application/json" \
   -d '{"question": "What awards did ZX Bank win in 2023?"}'
+
+# то же потоком (SSE): события token, затем sources, затем done
+curl -N -X POST http://localhost:8000/ask/stream -H "Content-Type: application/json" \
+  -d '{"question": "What awards did ZX Bank win in 2023?"}'
+
+# вопрос не по документам: «Не знаю: в документах этого нет», модель не вызывается
+curl -s -X POST http://localhost:8000/ask -H "Content-Type: application/json" \
+  -d '{"question": "What is the capital of France?"}'
+```
+
+### Остановка
+```bash
+docker compose down
 ```
 
 ## Почему очередь, а не BackgroundTasks
