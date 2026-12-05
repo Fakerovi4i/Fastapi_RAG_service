@@ -1,10 +1,12 @@
-from taskiq import TaskiqEvents, TaskiqState
+from taskiq import SimpleRetryMiddleware, TaskiqEvents, TaskiqState
 from taskiq_redis import RedisStreamBroker
 
 from app.clients.embeddings import LlamaEmbeddingsClient
 from app.core.config import settings
 
-broker = RedisStreamBroker(url=settings.redis_url)
+broker = RedisStreamBroker(url=settings.redis_url).with_middlewares(
+    SimpleRetryMiddleware(default_retry_count=3)
+)
 
 
 @broker.on_event(TaskiqEvents.WORKER_STARTUP)

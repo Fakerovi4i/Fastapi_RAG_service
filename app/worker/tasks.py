@@ -8,7 +8,7 @@ from app.services.indexing import IndexingService
 from app.worker.broker import broker
 
 
-@broker.task
+@broker.task(retry_on_error=True)
 async def index_document(document_id: int, context: Context = TaskiqDepends()) -> None:
     async with session_factory() as session:  # своя сессия на каждую задачу
         service = IndexingService(

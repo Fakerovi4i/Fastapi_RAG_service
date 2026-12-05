@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.deps import get_ask_service
 from app.api.sse import sse_event
+from app.clients.embeddings import EmbeddingsError
 from app.clients.llm import LLMError
 from app.dto.ask import AskStream
 from app.dto.chunk import FoundChunk
@@ -22,7 +23,7 @@ async def ask(
 ) -> AskResponse:
     try:
         result = await service.ask(body.question, body.company)
-    except LLMError as exc:  # занята или недоступна → 503
+    except (LLMError, EmbeddingsError) as exc:  # занята или недоступна → 503
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     return AskResponse(
@@ -78,7 +79,7 @@ async def ask_stream(
 ) -> StreamingResponse:
     try:
         stream = await service.ask_stream(body.question, body.company)
-    except LLMError as exc:  # до потока → честный 503
+    except (LLMError, EmbeddingsError) as exc:  # до потока → честный 503
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     return StreamingResponse(

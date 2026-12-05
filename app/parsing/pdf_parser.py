@@ -18,6 +18,7 @@ Line = tuple[str, float]  # (текст строки, размер шрифта)
 
 def _clean_block(text: str) -> str:
     text = unicodedata.normalize("NFKC", text)
+    text = text.replace("\uffff", "₹")
     text = _HYPHEN_WRAP.sub(r"\1\2", text)  # сначала склеиваем переносы с дефисом
     text = _LINE_WRAP.sub(" ", text)
     text = _SPACES.sub(" ", text)

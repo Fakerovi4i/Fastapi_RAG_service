@@ -3,7 +3,12 @@ from app.dto.chunk import FoundChunk
 
 
 class FakeEmbeddings:
+    def __init__(self, error: Exception | None = None):
+        self._error = error
+
     async def embed(self, texts):
+        if self._error:
+            raise self._error
         return [[0.0] * 1024 for _ in texts]
 
 

@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune bench
+.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune bench check-corpus tune eval bench
 
 up:
 	docker compose up -d
@@ -53,8 +53,18 @@ test:
 
 lint: ruff-check ruff-format mypy
 
-tune:
-	docker compose exec api python -m scripts.tune_threshold "/corpus/bechmark/bechmark-agentic-references/Dataset categories - queries.csv" scripts/offtopic_questions.txt
+CORPUS_DIR ?= ../RAG-Multi-Corpus
+CORPUS_CSV := /corpus/bechmark/bechmark-agentic-references/Dataset categories - queries.csv
+RUN_CORPUS = docker compose run --rm --no-deps -v "$(abspath $(CORPUS_DIR)):/corpus:ro" api
 
-bench:
-	docker compose exec api python -m scripts.bench_ttft "/corpus/bechmark/bechmark-agentic-references/Dataset categories - queries.csv"
+check-corpus:
+	@test -d "$(CORPUS_DIR)" || (echo "Корпус не найден: $(CORPUS_DIR). Запусти: make $(MAKECMDGOALS) CORPUS_DIR=/путь/к/RAG-Multi-Corpus" && exit 1)
+
+tune: check-corpus
+	$(RUN_CORPUS) python -m scripts.tune_threshold "$(CORPUS_CSV)" scripts/offtopic_questions.txt
+
+eval: check-corpus
+	$(RUN_CORPUS) python -m scripts.eval_search "$(CORPUS_CSV)"
+
+bench: check-corpus
+	$(RUN_CORPUS) python -m scripts.bench_ttft "$(CORPUS_CSV)"

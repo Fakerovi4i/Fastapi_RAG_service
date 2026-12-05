@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from httpx import ASGITransport, AsyncClient
 
 from app.api.deps import get_ask_service
+from app.clients.embeddings import EmbeddingsError
 from app.clients.llm import LLMBusyError
 from app.main import app
 from app.services.ask import NOT_FOUND_ANSWER, AskService
@@ -10,8 +11,8 @@ from tests.fakes import FakeChunks, FakeEmbeddings, FakeLLM
 
 
 @asynccontextmanager
-async def make_client(score: float | None, llm: FakeLLM):
-    service = AskService(FakeChunks(score), FakeEmbeddings(), llm, threshold=0.5)
+async def make_client(score, llm, embeddings=None):
+    service = AskService(FakeChunks(score), embeddings or FakeEmbeddings(), llm, threshold=0.5)
     app.dependency_overrides[get_ask_service] = lambda: service  # подмена зависимости
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -67,3 +68,17 @@ async def test_stream_error_midstream_sends_error_event():
         response = await client.post("/ask/stream", json={"question": "Q?"})
     assert response.status_code == 200  # код уже отправлен
     assert event_names(response.text) == ["token", "error"]
+
+
+async def test_ask_embeddings_down_returns_503():
+    embeddings = FakeEmbeddings(error=EmbeddingsError("Embeddings service unavailable"))
+    async with make_client(0.9, FakeLLM(), embeddings) as client:
+        response = await client.post("/ask", json={"question": "Q?"})
+    assert response.status_code == 503
+
+
+async def test_stream_embeddings_down_returns_503():
+    embeddings = FakeEmbeddings(error=EmbeddingsError("Embeddings service unavailable"))
+    async with make_client(0.9, FakeLLM(), embeddings) as client:
+        response = await client.post("/ask/stream", json={"question": "Q?"})
+    assert response.status_code == 503

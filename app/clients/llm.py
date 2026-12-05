@@ -25,13 +25,22 @@ class LLMClient(Protocol):
 
 # ошибки «обрыва»: соединение не установилось или порвалось
 _RETRYABLE = (httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError)
+MAX_TOKENS = 512
 
 
 class LlamaLLMClient:
-    def __init__(self, base_url: str, timeout: float = 60.0, retries: int = 1) -> None:
-        self._http = httpx.AsyncClient(base_url=base_url, timeout=timeout)
+    def __init__(
+        self,
+        base_url: str,
+        timeout: float = 60.0,
+        retries: int = 1,
+        max_tokens: int = MAX_TOKENS,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._http = httpx.AsyncClient(base_url=base_url, timeout=timeout, transport=transport)
         self._lock = asyncio.Lock()  # один запрос в модель за раз
         self._retries = retries
+        self._max_tokens = max_tokens
 
     async def complete(self, messages: list[dict[str, str]]) -> str:
         if self._lock.locked():  # кто-то уже генерирует → сразу отказ
@@ -40,7 +49,7 @@ class LlamaLLMClient:
             return await self._request(messages)
 
     async def _request(self, messages: list[dict[str, str]]) -> str:
-        payload = {"messages": messages, "temperature": 0.1}
+        payload = {"messages": messages, "temperature": 0.1, "max_tokens": self._max_tokens}
         for attempt in range(self._retries + 1):  # 1 попытка + 1 повтор
             try:
                 response = await self._http.post("/v1/chat/completions", json=payload)
@@ -68,7 +77,12 @@ class LlamaLLMClient:
             request = self._http.build_request(
                 "POST",
                 "/v1/chat/completions",
-                json={"messages": messages, "temperature": 0.1, "stream": True},
+                json={
+                    "messages": messages,
+                    "temperature": 0.1,
+                    "max_tokens": self._max_tokens,
+                    "stream": True,
+                },
             )
             response = await self._http.send(request, stream=True)  # получили заголовки
             if response.status_code >= 400:
