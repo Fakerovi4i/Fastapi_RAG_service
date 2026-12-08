@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune bench check-corpus tune eval bench build-bench
+.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune bench check-corpus tune eval bench build-bench eval-docs
 
 up:
 	docker compose up -d
@@ -63,7 +63,7 @@ check-corpus:
 tune: check-corpus
 	$(RUN_CORPUS) python -m scripts.tune_threshold "$(CORPUS_CSV)" scripts/offtopic_questions.txt
 
-eval: check-corpus
+eval-docs: check-corpus
 	$(RUN_CORPUS) python -m scripts.eval_search "$(CORPUS_CSV)"
 
 bench: check-corpus
@@ -71,3 +71,8 @@ bench: check-corpus
 
 build-bench: check-corpus
 	$(RUN_CORPUS) python -m scripts.build_bench_set "$(CORPUS_CSV)" /corpus scripts/sets/bench.jsonl
+
+SET ?= scripts/sets/bench.jsonl
+CONFIG ?= vector
+eval:
+	docker compose exec -T api python -m scripts.eval_retrieval $(SET) --config $(CONFIG)

@@ -24,3 +24,15 @@ def coverage(quote: str, text_trigrams: set[tuple[str, ...]]) -> float:
     if not q:
         return 0.0
     return len(q & text_trigrams) / len(q)
+
+
+def quote_found(chunk_text: str, quote: str) -> bool:
+    """
+    Цитата есть в куске: целиком или хотя
+    бы половина её троек (если цитату разрезала граница кусков).
+    """
+    words = normalize(quote)
+    chunk_words = normalize(chunk_text)
+    if len(words) < 3:  # слишком короткая для троек: ищем подстроку
+        return " ".join(words) in " ".join(chunk_words)
+    return coverage(quote, trigrams(chunk_words)) >= 0.5
