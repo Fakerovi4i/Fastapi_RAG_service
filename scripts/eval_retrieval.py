@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.db.session import session_factory
 from app.dto.chunk import FoundChunk
 from app.repositories.chunk import ChunkRepository
+from app.services.hybrid_search import HybridSearch
 from scripts.textmatch import quote_found
 
 TOP = 10
@@ -63,10 +64,19 @@ async def run(set_path: str, config: str) -> None:
     try:
         async with session_factory() as session:
             repo = ChunkRepository(session)
+            hybrid = HybridSearch(repo)
             for item in items:
                 start = time.perf_counter()
                 [vector] = await embeddings.embed([item["query"]])
-                found = await repo.search(embedding=vector, limit=TOP, company=item["company"])
+                if config == "vector":
+                    found = await repo.search(embedding=vector, limit=TOP, company=item["company"])
+                else:  # hybrid_rank
+                    found = await hybrid.search(
+                        query=item["query"],
+                        embedding=vector,
+                        limit=TOP,
+                        company=item["company"],
+                    )
                 ms = (time.perf_counter() - start) * 1000
                 rows.append(
                     {
