@@ -1,0 +1,77 @@
+from collections.abc import AsyncIterator
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from app.core.config import settings
+from app.db.base import Base
+from app.models import Chunk, Document
+from app.repositories.chunk import ChunkRepository, idf
+
+pytestmark = pytest.mark.integration
+
+TEST_DB = "rag_test"
+VECTOR = [1.0] + [0.0] * 1023  # вектор не важен: проверяем только полнотекст
+
+
+@pytest.fixture
+async def session() -> AsyncIterator[AsyncSession]:
+    base_url = make_url(settings.database_url)
+    admin = create_async_engine(base_url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB}"))
+        await conn.execute(text(f"CREATE DATABASE {TEST_DB}"))
+
+    engine = create_async_engine(base_url.set(database=TEST_DB))
+    async with engine.begin() as conn:
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await conn.run_sync(Base.metadata.create_all)
+
+    async with async_sessionmaker(engine, expire_on_commit=False)() as s:
+        yield s
+
+    await engine.dispose()
+    async with admin.connect() as conn:
+        await conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB}"))
+    await admin.dispose()
+
+
+async def add_document(session: AsyncSession, company: str, name: str, texts: list[str]) -> None:
+    doc = Document(
+        company=company,
+        filename=name,
+        file_path=f"/tmp/{name}",
+        content_hash=name,
+        status="done",
+    )
+    session.add(doc)
+    await session.flush()
+    session.add_all(
+        Chunk(document_id=doc.id, company=company, chunk_index=i, text=t, embedding=VECTOR)
+        for i, t in enumerate(texts)
+    )
+    await session.commit()
+
+
+async def test_new_document_is_counted_in_idf(session: AsyncSession) -> None:
+    repo = ChunkRepository(session)
+    await add_document(session, "ACME", "a.pdf", ["rare common", "plain common", "other common"])
+
+    # до загрузки: N=3, rare в 1 куске, common в 3
+    hits = await repo.search_fulltext_idf(query="rare common", limit=10, company="ACME")
+    assert hits[0].text == "rare common"
+    assert hits[0].score == pytest.approx(idf(3, 1) + idf(3, 3))
+    assert await repo.search_fulltext_idf(query="zebra", limit=10, company="ACME") == []
+
+    await add_document(session, "ACME", "b.pdf", ["rare zebra"])
+
+    # после загрузки: N=4, rare в 2 кусках, common в 3; новое слово zebra находится
+    hits = await repo.search_fulltext_idf(query="rare common", limit=10, company="ACME")
+    scores = {h.text: h.score for h in hits}
+    assert scores["rare common"] == pytest.approx(idf(4, 2) + idf(4, 3))
+
+    zebra = await repo.search_fulltext_idf(query="zebra", limit=10, company="ACME")
+    assert len(zebra) == 1
+    assert zebra[0].score == pytest.approx(idf(4, 1))
