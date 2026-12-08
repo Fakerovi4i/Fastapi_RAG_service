@@ -25,6 +25,7 @@ class ChunkData:
 class FoundChunk:
     """Кусок, найденный по вопросу, с баллом сходства."""
 
+    chunk_id: int
     document_id: int
     filename: str
     company: str

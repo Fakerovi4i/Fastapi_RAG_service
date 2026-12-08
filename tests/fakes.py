@@ -28,6 +28,7 @@ class FakeChunks:
                 section=None,
                 text="text",
                 score=self._score,
+                chunk_id=1,
             )
         ]
 

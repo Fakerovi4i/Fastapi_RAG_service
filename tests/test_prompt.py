@@ -11,6 +11,7 @@ def make_chunk(text: str, page: int = 1) -> FoundChunk:
         section=None,
         text=text,
         score=0.9,
+        chunk_id=1,
     )
 
 
