@@ -21,9 +21,12 @@ def rrf_merge(rankings: list[list[FoundChunk]], k: int = RRF_K) -> list[FoundChu
 
 
 class HybridSearch:
-    def __init__(self, chunks: ChunkRepository, candidates: int = CANDIDATES) -> None:
+    def __init__(
+        self, chunks: ChunkRepository, candidates: int = CANDIDATES, use_idf: bool = False
+    ) -> None:
         self._chunks = chunks
         self._candidates = candidates
+        self._use_idf = use_idf
 
     async def search(
         self, *, query: str, embedding: list[float], limit: int, company: str | None = None
@@ -31,7 +34,9 @@ class HybridSearch:
         vector_hits = await self._chunks.search(
             embedding=embedding, limit=self._candidates, company=company
         )
-        text_hits = await self._chunks.search_fulltext(
-            query=query, limit=self._candidates, company=company
+        fulltext = (
+            self._chunks.search_fulltext_idf if self._use_idf else self._chunks.search_fulltext
         )
+        text_hits = await fulltext(query=query, limit=self._candidates, company=company)
+
         return rrf_merge([vector_hits, text_hits])[:limit]

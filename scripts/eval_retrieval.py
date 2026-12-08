@@ -64,7 +64,7 @@ async def run(set_path: str, config: str) -> None:
     try:
         async with session_factory() as session:
             repo = ChunkRepository(session)
-            hybrid = HybridSearch(repo)
+            hybrid = HybridSearch(repo, use_idf=(config == "hybrid_idf"))
             for item in items:
                 start = time.perf_counter()
                 [vector] = await embeddings.embed([item["query"]])
