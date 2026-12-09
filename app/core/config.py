@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     app_name: str = "RAG Service"
     llm_base_url: str = "http://localhost:8080"
     embeddings_base_url: str = "http://localhost:8081"
+    reranker_base_url: str = "http://localhost:8082"
 
     postgres_host: str = "postgres"
     postgres_port: int = 5432

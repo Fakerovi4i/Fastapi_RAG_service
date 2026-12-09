@@ -7,14 +7,17 @@ from pathlib import Path
 from typing import Any
 
 from app.clients.embeddings import LlamaEmbeddingsClient
+from app.clients.reranker import LlamaRerankerClient
 from app.core.config import settings
 from app.db.session import session_factory
 from app.dto.chunk import FoundChunk
 from app.repositories.chunk import ChunkRepository
 from app.services.hybrid_search import HybridSearch
+from app.services.reranking import rerank
 from scripts.textmatch import quote_found
 
 TOP = 10
+CANDIDATES = 30  # сколько кандидатов отдаём реранкеру
 MISS = TOP + 1  # «не найдено» хуже любой позиции
 RESULTS_DIR = Path("scripts/results")
 
@@ -60,23 +63,31 @@ async def run(set_path: str, config: str) -> None:
         if line.strip()
     ]
     embeddings = LlamaEmbeddingsClient(settings.embeddings_base_url)
+    reranker = LlamaRerankerClient(settings.reranker_base_url)
     rows: list[dict[str, Any]] = []
     try:
         async with session_factory() as session:
             repo = ChunkRepository(session)
-            hybrid = HybridSearch(repo, use_idf=(config == "hybrid_idf"))
+            hybrid = HybridSearch(repo, use_idf=config.startswith("hybrid_idf"))
             for item in items:
                 start = time.perf_counter()
                 [vector] = await embeddings.embed([item["query"]])
-                if config == "vector":
-                    found = await repo.search(embedding=vector, limit=TOP, company=item["company"])
-                else:  # hybrid_rank
+                use_rerank = config.endswith("_rerank")
+                base = config.removesuffix("_rerank")
+                limit = CANDIDATES if use_rerank else TOP
+                if base == "vector":
+                    found = await repo.search(
+                        embedding=vector, limit=limit, company=item["company"]
+                    )
+                else:  # hybrid_rank, hybrid_idf
                     found = await hybrid.search(
                         query=item["query"],
                         embedding=vector,
-                        limit=TOP,
+                        limit=limit,
                         company=item["company"],
                     )
+                if use_rerank:
+                    found = await rerank(reranker, item["query"], found, TOP)
                 ms = (time.perf_counter() - start) * 1000
                 rows.append(
                     {
@@ -88,6 +99,7 @@ async def run(set_path: str, config: str) -> None:
                 )
     finally:
         await embeddings.aclose()
+        await reranker.aclose()
 
     print(f"\n=== {config} на {set_path} ===")
     print("всего:   ", summarize(rows))
