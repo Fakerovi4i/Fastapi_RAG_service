@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
-from app.api.deps import get_ask_service
+from app.api.deps import get_ask_service, get_current_company
 from app.api.sse import sse_event
 from app.clients.embeddings import EmbeddingsError
 from app.clients.llm import LLMError
@@ -21,9 +21,10 @@ router = APIRouter(prefix="/ask", tags=["ask"])
 async def ask(
     body: AskRequest,
     service: AskService = Depends(get_ask_service),
+    company: str = Depends(get_current_company),
 ) -> AskResponse:
     try:
-        result = await service.ask(body.question, body.company)
+        result = await service.ask(body.question, company)
     except (LLMError, EmbeddingsError, RerankerError) as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
@@ -77,9 +78,10 @@ async def _event_stream(stream: AskStream) -> AsyncIterator[str]:
 async def ask_stream(
     body: AskRequest,
     service: AskService = Depends(get_ask_service),
+    company: str = Depends(get_current_company),
 ) -> StreamingResponse:
     try:
-        stream = await service.ask_stream(body.question, body.company)
+        stream = await service.ask_stream(body.question, company)
     except (LLMError, EmbeddingsError, RerankerError) as exc:  # до потока → честный 503
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
