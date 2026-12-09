@@ -1,4 +1,5 @@
 from app.clients.llm import LLMUnavailableError
+from app.dto.ask import Retrieval
 from app.dto.chunk import FoundChunk
 
 
@@ -16,21 +17,20 @@ class FakeChunks:
     def __init__(self, score: float | None):
         self._score = score
 
-    async def search(self, *, embedding, limit, company=None):
+    async def search(self, *, query, embedding, limit, company=None):
         if self._score is None:
-            return []
-        return [
-            FoundChunk(
-                document_id=1,
-                filename="a.pdf",
-                company="ACME",
-                page=1,
-                section=None,
-                text="text",
-                score=self._score,
-                chunk_id=1,
-            )
-        ]
+            return Retrieval(chunks=[], relevant=False)
+        chunk = FoundChunk(
+            document_id=1,
+            filename="a.pdf",
+            company="ACME",
+            page=1,
+            section=None,
+            text="text",
+            score=self._score,
+            chunk_id=1,
+        )
+        return Retrieval(chunks=[chunk], relevant=self._score >= 0.55)
 
 
 class FakeLLM:

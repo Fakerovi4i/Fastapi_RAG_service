@@ -8,6 +8,7 @@ from app.api.deps import get_ask_service
 from app.api.sse import sse_event
 from app.clients.embeddings import EmbeddingsError
 from app.clients.llm import LLMError
+from app.clients.reranker import RerankerError
 from app.dto.ask import AskStream
 from app.dto.chunk import FoundChunk
 from app.schemas.ask import AskRequest, AskResponse, SourceOut
@@ -79,7 +80,7 @@ async def ask_stream(
 ) -> StreamingResponse:
     try:
         stream = await service.ask_stream(body.question, body.company)
-    except (LLMError, EmbeddingsError) as exc:  # до потока → честный 503
+    except (LLMError, EmbeddingsError, RerankerError) as exc:  # до потока → честный 503
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     return StreamingResponse(

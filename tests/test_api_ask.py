@@ -12,7 +12,7 @@ from tests.fakes import FakeChunks, FakeEmbeddings, FakeLLM
 
 @asynccontextmanager
 async def make_client(score, llm, embeddings=None):
-    service = AskService(FakeChunks(score), embeddings or FakeEmbeddings(), llm, threshold=0.5)
+    service = AskService(FakeChunks(score), embeddings or FakeEmbeddings(), llm)
     app.dependency_overrides[get_ask_service] = lambda: service  # подмена зависимости
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
