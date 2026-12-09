@@ -24,7 +24,7 @@ async def ask(
 ) -> AskResponse:
     try:
         result = await service.ask(body.question, body.company)
-    except (LLMError, EmbeddingsError) as exc:  # занята или недоступна → 503
+    except (LLMError, EmbeddingsError, RerankerError) as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     return AskResponse(
