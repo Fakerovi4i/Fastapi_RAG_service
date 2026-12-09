@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     uploads_dir: str = "/app/uploads"
     redis_url: str = "redis://redis:6379/0"
 
-    hybrid_enabled: bool = False
-    reranker_enabled: bool = False
+    hybrid_enabled: bool = True
+    reranker_enabled: bool = True
 
     @property
     def database_url(self) -> str:
