@@ -1,7 +1,7 @@
 import math
 import re
 
-from sqlalchemy import ColumnElement, Float, case, delete, func, literal, select
+from sqlalchemy import ColumnElement, Float, case, delete, func, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dto.chunk import ChunkData, FoundChunk
@@ -42,6 +42,9 @@ class ChunkRepository:
         distance = Chunk.embedding.cosine_distance(
             embedding
         )  # 0 — совпадение, 2 — противоположность
+
+        # pgvector 0.8+: индекс продолжает поиск, пока не наберётся limit строк после фильтра
+        await self._session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
 
         stmt = (
             select(Chunk, Document.filename, (1 - distance).label("score"))
