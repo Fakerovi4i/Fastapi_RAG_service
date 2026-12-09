@@ -1,4 +1,4 @@
-.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune bench check-corpus tune eval bench build-bench eval-docs
+.PHONY: up down build logs logs_api ps bash makemigrations migrate logs_worker ruff-check ruff-fix ruff-format format mypy test lint tune bench check-corpus tune eval bench build-bench eval-docs create-key
 
 up:
 	docker compose up -d
@@ -76,3 +76,7 @@ SET ?= scripts/sets/bench.jsonl
 CONFIG ?= vector
 eval:
 	docker compose exec -T api python -m scripts.eval_retrieval $(SET) --config $(CONFIG)
+
+create-key:
+	@test -n "$(COMPANY)" || (echo 'Запусти: make create-key COMPANY="ZX Bank"' && exit 1)
+	docker compose exec -T api python -m scripts.create_api_key "$(COMPANY)"

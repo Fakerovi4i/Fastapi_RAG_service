@@ -38,31 +38,39 @@ make up
 curl http://localhost:8000/health
 ```
 
-### 3. Корпус
+### 3. Ключи и корпус
 
+Каждый запрос идёт с API-ключом (заголовок `X-API-Key`), ключ привязан к компании. Выдать ключи:
+```bash
+make create-key COMPANY="Aventro Motors"
+make create-key COMPANY="Cendara University"
+make create-key COMPANY="CloudWay-24"
+make create-key COMPANY="Velvera Technologies"
+make create-key COMPANY="ZX Bank"
+```
+Скопируй `keys.example.json` в `keys.json` и впиши выданные ключи (файл не коммитится). Загрузка корпуса:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install httpx
-python scripts/upload_corpus.py /path/to/RAG-Multi-Corpus/datasets
-```
-
-```bash
-docker compose exec postgres psql -U rag -d rag -c "SELECT status, count(*) FROM documents GROUP BY status;"
+python scripts/upload_corpus.py /path/to/RAG-Multi-Corpus/datasets --keys keys.json
 ```
 
 ### 4. Вопросы
 ```bash
 # ответ со ссылками [1], [2] и списком источников
 curl -s -X POST http://localhost:8000/ask -H "Content-Type: application/json" \
+  -H "X-API-Key: <ключ ZX Bank>" \
   -d '{"question": "What awards did ZX Bank win in 2023?"}'
 
 # то же потоком (SSE): события token, затем sources, затем done
 curl -N -X POST http://localhost:8000/ask/stream -H "Content-Type: application/json" \
+  -H "X-API-Key: <ключ ZX Bank>" \
   -d '{"question": "What awards did ZX Bank win in 2023?"}'
 
 # вопрос не по документам: «Не знаю: в документах этого нет», модель не вызывается
 curl -s -X POST http://localhost:8000/ask -H "Content-Type: application/json" \
+  -H "X-API-Key: <ключ ZX Bank>" \
   -d '{"question": "What is the capital of France?"}'
 ```
 
@@ -185,3 +193,17 @@ make eval SET=scripts/sets/search.jsonl CONFIG=hybrid_idf_rerank
 ## Известные ограничения
 
 - **Outbox не реализован.** Если процесс упадёт между `commit` документа и постановкой задачи в Redis, документ останется в `pending`.
+
+## Ответы на вопросы проверки
+
+**Какая техника дала самый большой прирост?**
+Гибрид с IDF на наборе B (короткие запросы): hit@5 0.84 → 0.98, MRR 0.760 → 0.909, 13 запросов лучше и ни одного хуже. Больше всего выросли запросы с кодами, контактами и номерами: number 0.71 → 1.00, contact 0.79 → 0.93, code 0.93 → 1.00 (по hit@5). На наборе A (длинные вопросы) гибрид отличается от векторов на уровне шума (22 лучше / 17 хуже); там самый большой прирост у реранкера: MRR 0.606 → 0.699, 26 лучше / 6 хуже, больше всего у Comparative (hit@5 0.62 → 0.75) и Descriptive (0.75 → 0.81). Boolean не улучшился ни одной техникой (hit@5 0.53).
+
+**Стоит ли реранкер своей памяти и секунд?**
+Память: +339 МиБ видеопамяти (на 4 ГБ остаётся запас около 1.9 ГБ). Время: около 600 мс на запрос, это сравнимо с временем до первого слова у Qwen (200–300 мс) и заметно на фоне ответа в одну-две секунды. Взамен: лучше порядок на длинных вопросах и вдвое меньше ложных «не знаю» (4 вместо 11 из 50). На этой машине стоит, но реранкер можно выключить (`RERANKER_ENABLED=false`), если важна скорость.
+
+**Что даёт гибрид, если реранкер уже есть? Чем платим за каждый?**
+Реранкер только переставляет кандидатов, которых ему дали, и сам ничего не найдёт. Гибрид расширяет набор кандидатов словами запроса. Поверх реранкера прирост небольшой: на B hit@5 0.96 → 1.00, MRR 0.940 → 0.965 (два запроса с адресами и телефонами), на A 0.79 → 0.82 (на уровне шума). Платим за гибрид: около 45–70 мс на запрос, столбец `tsvector` и GIN-индекс в базе, дополнительный SQL-запрос со статистикой слов. За реранкер: около 600 мс, 339 МиБ видеопамяти, третий сервер.
+
+**Почему фильтр по компании ставится до отбора top_k, а не после?**
+Если сначала взять top_k по всей базе, а потом убрать чужие куски, у небольшой компании останется меньше top_k кусков, а то и ноль: все ближайшие окажутся чужими. Поэтому условие `company = ...` стоит прямо в SQL до `LIMIT`. Для векторного индекса HNSW это дополнительно требует `hnsw.iterative_scan` (pgvector 0.8+): индекс продолжает поиск, пока после фильтра не наберётся нужное число. На нашем маленьком корпусе разницу воспроизвести не удалось (планировщик идёт мимо HNSW), настройка оставлена как страховка.
