@@ -1,8 +1,15 @@
-from sqlalchemy import delete, select
+import math
+import re
+
+from sqlalchemy import ColumnElement, Float, case, delete, func, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dto.chunk import ChunkData, FoundChunk
 from app.models import Chunk, Document
+
+
+def idf(n: int, df: int) -> float:
+    return math.log(1 + (n - df + 0.5) / (df + 0.5))
 
 
 class ChunkRepository:
@@ -36,6 +43,9 @@ class ChunkRepository:
             embedding
         )  # 0 — совпадение, 2 — противоположность
 
+        # pgvector 0.8+: индекс продолжает поиск, пока не наберётся limit строк после фильтра
+        await self._session.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
+
         stmt = (
             select(Chunk, Document.filename, (1 - distance).label("score"))
             .join(Document, Chunk.document_id == Document.id)  # имя файла для источника
@@ -48,6 +58,7 @@ class ChunkRepository:
         rows = await self._session.execute(stmt)
         return [
             FoundChunk(
+                chunk_id=chunk.id,
                 document_id=chunk.document_id,
                 filename=filename,
                 company=chunk.company,
@@ -57,4 +68,86 @@ class ChunkRepository:
                 score=float(score),
             )
             for chunk, filename, score in rows
+        ]
+
+    async def search_fulltext(
+        self, *, query: str, limit: int, company: str | None = None
+    ) -> list[FoundChunk]:
+        words = re.findall(r"[^\W_]+", query.lower())  # только буквы и цифры
+        if not words:
+            return []
+        ts_query = func.to_tsquery("simple", " | ".join(words))  # слова через OR
+        rank = func.ts_rank(Chunk.search_vector, ts_query)
+
+        stmt = (
+            select(Chunk, Document.filename, rank.label("score"))
+            .join(Document, Chunk.document_id == Document.id)
+            .where(Chunk.search_vector.op("@@")(ts_query))
+            .order_by(rank.desc(), Chunk.id)
+            .limit(limit)
+        )
+        if company is not None:
+            stmt = stmt.where(Chunk.company == company)
+
+        rows = await self._session.execute(stmt)
+        return [
+            FoundChunk(
+                chunk_id=chunk.id,
+                document_id=chunk.document_id,
+                filename=filename,
+                company=chunk.company,
+                page=chunk.page,
+                section=chunk.section,
+                text=chunk.text,
+                score=float(score),
+            )
+            for chunk, filename, score in rows
+        ]
+
+    async def search_fulltext_idf(
+        self, *, query: str, limit: int, company: str | None = None
+    ) -> list[FoundChunk]:
+        words = list(dict.fromkeys(re.findall(r"[^\W_]+", query.lower())))  # без повторов
+        if not words:
+            return []
+        match = {w: Chunk.search_vector.op("@@")(func.to_tsquery("simple", w)) for w in words}
+
+        # N и df считаем по текущей таблице: новый документ учитывается сразу
+        stats = select(func.count(), *[func.count().filter(m) for m in match.values()])
+        if company is not None:
+            stats = stats.where(Chunk.company == company)
+        n, *dfs = (await self._session.execute(stats)).one()
+
+        weights = {w: idf(n, df) for w, df in zip(words, dfs, strict=True) if df > 0}
+        if not weights:
+            return []
+
+        score: ColumnElement[float] = literal(0.0, Float)
+        for w, weight in weights.items():
+            score = score + case((match[w], literal(weight, Float)), else_=0.0)
+
+        ts_query = func.to_tsquery("simple", " | ".join(weights))
+        stmt = (
+            select(Chunk, Document.filename, score.label("score"))
+            .join(Document, Chunk.document_id == Document.id)
+            .where(Chunk.search_vector.op("@@")(ts_query))
+            .order_by(score.desc(), Chunk.id)
+            .limit(limit)
+        )
+        if company is not None:
+            stmt = stmt.where(Chunk.company == company)
+
+        rows = await self._session.execute(stmt)
+        return [
+            FoundChunk(
+                chunk_id=chunk.id,
+                document_id=chunk.document_id,
+                filename=filename,
+                company=chunk.company,
+                page=chunk.page,
+                section=chunk.section,
+                text=chunk.text,
+                score=float(s),
+            )
+            for chunk, filename, s in rows
         ]
