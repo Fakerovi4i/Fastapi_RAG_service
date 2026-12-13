@@ -6,7 +6,7 @@ from app.services.reranking import rerank
 
 CANDIDATES = 30  # сколько кусков достаём, если дальше работает реранкер
 COSINE_THRESHOLD = 0.55  # реранкер выключен
-RERANK_THRESHOLD = 1.0  # реранкер включён: см. README
+RERANK_THRESHOLD = 0.0  # нейтральная точка реранкера (вероятность 0.5), не подбирался под наборы
 
 
 class Retriever:

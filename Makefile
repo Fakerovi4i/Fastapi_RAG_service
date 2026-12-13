@@ -61,7 +61,7 @@ check-corpus:
 	@test -d "$(CORPUS_DIR)" || (echo "Корпус не найден: $(CORPUS_DIR). Запусти: make $(MAKECMDGOALS) CORPUS_DIR=/путь/к/RAG-Multi-Corpus" && exit 1)
 
 tune: check-corpus
-	$(RUN_CORPUS) python -m scripts.tune_threshold "$(CORPUS_CSV)" scripts/offtopic_questions.txt
+	$(RUN_CORPUS) python -m scripts.tune_threshold "$(CORPUS_CSV)" scripts/sets/offtopic_questions.txt
 
 eval-docs: check-corpus
 	$(RUN_CORPUS) python -m scripts.eval_search "$(CORPUS_CSV)"

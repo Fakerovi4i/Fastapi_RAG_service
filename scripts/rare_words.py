@@ -22,7 +22,7 @@ async def snippet(session: AsyncSession, company: str, word: str) -> str:
 
 
 async def main() -> None:
-    rng = random.Random(1)
+    rng = random.Random(2)
     async with session_factory() as session:
         companies = (
             (await session.execute(text("SELECT DISTINCT company FROM chunks ORDER BY 1")))

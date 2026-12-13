@@ -137,3 +137,37 @@ async def test_foreign_document_is_not_visible(session: AsyncSession) -> None:
     own = await repo.get_for_company(zx_doc_id, "ZX Bank")
     assert own is not None
     assert own.id == zx_doc_id
+
+
+async def test_company_filter_is_applied_before_limit(session: AsyncSession) -> None:
+    # у ZX Bank кусков больше, чем limit, и они ближе к запросу, чем куски Aventro
+    await add_document(
+        session,
+        "ZX Bank",
+        "loans.pdf",
+        [f"credit loans offer {i}" for i in range(10)],
+        VECTOR_ZX,
+    )
+    await add_document(
+        session,
+        "Aventro Motors",
+        "cars.pdf",
+        ["credit card for engine", "diesel hybrid"],
+        VECTOR_AVENTRO,
+    )
+    repo = ChunkRepository(session)
+    limit = 5
+
+    vector_hits = await repo.search(embedding=VECTOR_ZX, limit=limit, company="Aventro Motors")
+    text_hits = await repo.search_fulltext(
+        query="credit loans offer", limit=limit, company="Aventro Motors"
+    )
+    idf_hits = await repo.search_fulltext_idf(
+        query="credit loans offer", limit=limit, company="Aventro Motors"
+    )
+
+    # если фильтр переедет после LIMIT, чужие куски вытеснят свои и результат опустеет
+    assert len(vector_hits) == 2
+    assert len(text_hits) == 1
+    assert len(idf_hits) == 1
+    assert {h.company for h in vector_hits + text_hits + idf_hits} == {"Aventro Motors"}
