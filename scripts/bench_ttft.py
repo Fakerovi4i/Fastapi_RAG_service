@@ -15,7 +15,8 @@ from app.core.config import settings
 from app.db.session import session_factory
 from app.models import Document
 from app.repositories.chunk import ChunkRepository
-from app.services.ask import SCORE_THRESHOLD, build_messages
+from app.services.ask import build_messages
+from app.services.retriever import COSINE_THRESHOLD as SCORE_THRESHOLD
 from scripts.eval_search import load_queries, stem
 
 TOP_KS = (2, 3, 5)

@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from httpx import ASGITransport, AsyncClient
 
-from app.api.deps import get_ask_service
+from app.api.deps import get_ask_service, get_current_company
 from app.clients.embeddings import EmbeddingsError
 from app.clients.llm import LLMBusyError
 from app.main import app
@@ -12,8 +12,9 @@ from tests.fakes import FakeChunks, FakeEmbeddings, FakeLLM
 
 @asynccontextmanager
 async def make_client(score, llm, embeddings=None):
-    service = AskService(FakeChunks(score), embeddings or FakeEmbeddings(), llm, threshold=0.5)
+    service = AskService(FakeChunks(score), embeddings or FakeEmbeddings(), llm)
     app.dependency_overrides[get_ask_service] = lambda: service  # подмена зависимости
+    app.dependency_overrides[get_current_company] = lambda: "ACME"
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             yield client

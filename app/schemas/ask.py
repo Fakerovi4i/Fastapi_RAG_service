@@ -3,7 +3,6 @@ from pydantic import BaseModel, Field, field_validator
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
-    company: str | None = Field(default=None, max_length=100)
 
     @field_validator("question")
     @classmethod
@@ -12,13 +11,6 @@ class AskRequest(BaseModel):
         if not value:
             raise ValueError("question must not be empty")
         return value
-
-    @field_validator("company")
-    @classmethod
-    def strip_company(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        return value.strip() or None
 
 
 class SourceOut(BaseModel):

@@ -58,5 +58,5 @@ class DocumentService:
         await self._queue.enqueue(document.id)
         return document, True
 
-    async def get(self, document_id: int) -> Document | None:
-        return await self._repo.get(document_id)
+    async def get(self, document_id: int, company: str) -> Document | None:
+        return await self._repo.get_for_company(document_id, company)
