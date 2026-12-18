@@ -151,3 +151,34 @@ class ChunkRepository:
             )
             for chunk, filename, s in rows
         ]
+
+    async def cosine_of(self, chunk_id: int, embedding: list[float]) -> float:
+        """Косинусное сходство конкретного куска с вектором запроса."""
+        score = await self._session.scalar(
+            select(1 - Chunk.embedding.cosine_distance(embedding)).where(Chunk.id == chunk_id)
+        )
+        return float(score) if score is not None else 0.0
+
+    async def query_coverage(self, *, query: str, chunk_id: int, company: str) -> float:
+        """Какая доля слов запроса (с весом IDF) есть в куске. 1.0 — все слова на месте."""
+        words = list(dict.fromkeys(re.findall(r"[^\W_]+", query.lower())))
+        if not words:
+            return 0.0
+        match = {w: Chunk.search_vector.op("@@")(func.to_tsquery("simple", w)) for w in words}
+
+        stats = select(func.count(), *[func.count().filter(m) for m in match.values()])
+        stats = stats.where(Chunk.company == company)
+        n, *dfs = (await self._session.execute(stats)).one()
+        present = (
+            await self._session.execute(select(*match.values()).where(Chunk.id == chunk_id))
+        ).one()
+
+        total = 0.0
+        found = 0.0
+        for df, here in zip(dfs, present, strict=True):
+            # редкое слово весит больше, слова вне корпуса (df = 0) больше всего
+            weight = idf(n, df)
+            total += weight
+            if here:
+                found += weight
+        return found / total

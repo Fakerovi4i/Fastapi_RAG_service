@@ -6,7 +6,8 @@ from app.services.reranking import rerank
 
 CANDIDATES = 30  # сколько кусков достаём, если дальше работает реранкер
 COSINE_THRESHOLD = 0.55  # реранкер выключен
-RERANK_THRESHOLD = 0.0  # нейтральная точка реранкера (вероятность 0.5), не подбирался под наборы
+RERANK_THRESHOLD = 1.0  # реранкер уверен (коды, имена, телефоны)
+COVER_THRESHOLD = 0.55  # или слова запроса есть в куске (короткие запросы своими словами)
 
 
 class Retriever:
@@ -38,7 +39,14 @@ class Retriever:
 
         if self._reranker:
             found = await rerank(self._reranker, query, found, limit)
-            return Retrieval(chunks=found, relevant=found[0].score >= RERANK_THRESHOLD)
+            top = found[0]
+            relevant = top.score >= RERANK_THRESHOLD
+            if not relevant:  # реранкер не уверен: смотрим, есть ли слова запроса в куске
+                cover = await self._chunks.query_coverage(
+                    query=query, chunk_id=top.chunk_id, company=top.company
+                )
+                relevant = cover >= COVER_THRESHOLD
+            return Retrieval(chunks=found, relevant=relevant)
 
         if self._hybrid:  # у гибрида score — RRF, косинус берём отдельным дешёвым запросом
             best = await self._chunks.search(embedding=embedding, limit=1, company=company)
