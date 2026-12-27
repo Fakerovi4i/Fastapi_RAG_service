@@ -2,11 +2,10 @@ from typing import Protocol
 
 from app.clients.embeddings import EmbeddingsClient
 from app.clients.llm import LLMClient
-from app.dto.ask import AskResult, AskStream
+from app.dto.ask import AskResult, AskStream, Retrieval
 from app.dto.chunk import FoundChunk
 
 TOP_K = 3
-SCORE_THRESHOLD = 0.55  # подобран на корпусе: см. README
 NOT_FOUND_ANSWER = "Не знаю: в документах этого нет"
 
 SYSTEM_PROMPT = (
@@ -37,8 +36,8 @@ class ChunkSearch(Protocol):
     """Всё, что умеет искать куски по вектору."""
 
     async def search(
-        self, *, embedding: list[float], limit: int, company: str | None = None
-    ) -> list[FoundChunk]: ...
+        self, *, query: str, embedding: list[float], limit: int, company: str | None = None
+    ) -> Retrieval: ...
 
 
 class AskService:
@@ -48,30 +47,32 @@ class AskService:
         embeddings: EmbeddingsClient,
         llm: LLMClient,
         top_k: int = TOP_K,
-        threshold: float = SCORE_THRESHOLD,
     ) -> None:
         self._chunks = chunks
         self._embeddings = embeddings
         self._llm = llm
         self._top_k = top_k
-        self._threshold = threshold
 
     async def ask(self, question: str, company: str | None = None) -> AskResult:
         [vector] = await self._embeddings.embed([question])
-        found = await self._chunks.search(embedding=vector, limit=self._top_k, company=company)
-
-        if not found or found[0].score < self._threshold:
-            return AskResult(answer=NOT_FOUND_ANSWER, sources=[])  # модель не зовём
+        retrieval = await self._chunks.search(
+            query=question, embedding=vector, limit=self._top_k, company=company
+        )
+        if not retrieval.relevant:
+            return AskResult(answer=NOT_FOUND_ANSWER, sources=[])  # в ask_stream: AskStream(...)
+        found = retrieval.chunks
 
         answer = await self._llm.complete(build_messages(question, found))
         return AskResult(answer=answer, sources=found)
 
     async def ask_stream(self, question: str, company: str | None = None) -> AskStream:
         [vector] = await self._embeddings.embed([question])
-        found = await self._chunks.search(embedding=vector, limit=self._top_k, company=company)
-
-        if not found or found[0].score < self._threshold:
+        retrieval = await self._chunks.search(
+            query=question, embedding=vector, limit=self._top_k, company=company
+        )
+        if not retrieval.relevant:
             return AskStream(sources=[], tokens=None, answer=NOT_FOUND_ANSWER)
+        found = retrieval.chunks
 
         tokens = await self._llm.stream(build_messages(question, found))  # ошибки 503 вылетят тут
         return AskStream(sources=found, tokens=tokens)

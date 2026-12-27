@@ -15,3 +15,9 @@ class AskStream:
     sources: list[FoundChunk]
     tokens: AsyncIterator[str] | None  # None — модель не вызывалась («не знаю»)
     answer: str | None = None  # готовый ответ для «не знаю»
+
+
+@dataclass(frozen=True, slots=True)
+class Retrieval:
+    chunks: list[FoundChunk]
+    relevant: bool  # False — «не знаю», модель не зовём

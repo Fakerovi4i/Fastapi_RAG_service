@@ -30,3 +30,7 @@ class DocumentRepository:
         self._session.add(document)
         await self._session.flush()
         return document
+
+    async def get_for_company(self, document_id: int, company: str) -> Document | None:
+        stmt = select(Document).where(Document.id == document_id, Document.company == company)
+        return await self._session.scalar(stmt)
